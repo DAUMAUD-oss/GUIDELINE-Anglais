@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OsteoGuide EN/FR - Interactive Clinical Guideline</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* Style des onglets façon semainier / classeur coloré */
+        .binder-tab {
+            transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+            border-left: 6px solid transparent;
+        }
+        .binder-tab.active {
+            transform: translateX(6px);
+            z-index: 10;
+            box-shadow: -6px 4px 18px rgba(0, 0, 0, 0.12);
+        }
+        .phrase-card {
+            transition: all 0.2s ease;
+        }
+        .phrase-card:hover {
+            transform: translateY(-2px);
+        }
+        /* Scrollbar fine et moderne */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Styles spécifiques pour l'impression en Clinique */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            #app-container {
+                display: block !important;
+                height: auto !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            #main-content {
+                overflow: visible !important;
+                height: auto !important;
+                padding: 0 !important;
+            }
+            .phrase-card {
+                break-inside: avoid;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                margin-bottom: 8px !important;
+                padding: 10px !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen overflow-hidden flex flex-col select-none">
+
+    <!-- BARRE SUPÉRIEURE (Outils, Recherche, Constructeur, Impression) -->
+    <header class="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-20 no-print">
+        <div class="flex items-center gap-3">
+            <div class="bg-teal-500 text-slate-950 p-2 rounded-xl font-black text-xl flex items-center justify-center shadow-inner">
+                <i class="ph-bold ph-bone text-2xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-base md:text-lg tracking-tight leading-none">OsteoGuide <span class="text-teal-400 font-normal text-sm">EN/FR</span></h1>
+                    <span class="bg-teal-500/20 text-teal-300 border border-teal-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider">Clinique & École</span>
+                </div>
+                <p class="text-xs text-slate-400 hidden sm:block mt-0.5">Format Tablette Paysage • Cliquez sur <i class="ph-fill ph-speaker-high inline"></i> pour faire écouter au patient</p>
+            </div>
+        </div>
+
+        <!-- Barre de recherche instantanée -->
+        <div class="relative flex-1 max-w-md mx-2">
+            <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="Rechercher un mot (ex: genoux, bassin, supine, pain, cervical...)" 
+                class="w-full bg-slate-800 text-white placeholder-slate-400 text-sm rounded-xl pl-10 pr-8 py-2 border border-slate-700 focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition"
+            >
+            <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+                <i class="ph-fill ph-x-circle text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Boutons d'actions rapides -->
+        <div class="flex items-center gap-2">
+            <button onclick="toggleQrModal()" class="bg-teal-600 hover:bg-teal-500 text-white font-semibold text-xs md:text-sm px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm" title="Afficher et télécharger le QR Code d'accès">
+                <i class="ph-bold ph-qr-code text-base"></i>
+                <span>QR Code</span>
+            </button>
+            <button onclick="toggleBuilderModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs md:text-sm px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm">
+                <i class="ph-bold ph-magic-wand text-base"></i>
+                <span>Phrases Pré-construites</span>
+            </button>
+            <button onclick="togglePrintView()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs md:text-sm px-3 py-2 rounded-xl flex items-center gap-1.5 transition" title="Imprimer toute la fiche pour la clinique">
+                <i class="ph ph-printer text-base text-teal-400"></i>
+                <span class="hidden lg:inline">Mode Affiche / PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENEUR PRINCIPAL (Format Paysage Tablette : Onglets Fixes + Grille) -->
+    <div id="app-container" class="flex-1 flex overflow-hidden relative">
+
+        <!-- BARRE LATÉRALE D'ONGLETS FIXES (Façon Semainier Coloré) -->
+        <aside class="w-60 md:w-68 bg-slate-900 border-r border-slate-800 flex flex-col justify-between py-3 pl-2.5 pr-0 overflow-y-auto no-print shrink-0">
+            <div class="space-y-1.5" id="tabs-container">
+                <!-- Les onglets colorés sont injectés par JS -->
+            </div>
+
+            <!-- Encart astuce étudiant en bas de barre latérale -->
+            <div class="mr-2.5 mt-4 bg-gradient-to-br from-slate-800 to-slate-950 text-white p-3.5 rounded-2xl shadow-lg border border-slate-700/80">
+                <div class="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider mb-1">
+                    <span>🎓 Astuce Clinique</span>
+                </div>
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                    Chaque couleur correspond à un temps fort de la consultation. Repérez les émojis et schémas pour guider vos patients d'un coup d'œil !
+                </p>
+            </div>
+        </aside>
+
+        <!-- ZONE DE CONTENU PRINCIPALE (Dynamiquement teintée selon le module) -->
+        <main id="main-content" class="flex-1 bg-slate-50 overflow-y-auto p-4 md:p-6 lg:p-7 transition-colors duration-300">
+            
+            <!-- BANNIÈRE IMMERSIVE DU MODULE ACTIF (Avec Couleur, Émojis & Illustration SVG) -->
+            <div id="section-banner" class="rounded-3xl p-5 md:p-6 mb-6 text-white shadow-lg relative overflow-hidden no-print transition-all duration-300 bg-gradient-to-r from-red-950 via-red-900 to-rose-800">
+                <!-- Illustration SVG Anatomique / Médicale en arrière-plan droit -->
+                <div id="banner-svg" class="absolute right-4 -bottom-4 opacity-20 pointer-events-none select-none"></div>
+
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-start md:items-center gap-4">
+                        <div id="active-tab-emoji" class="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-3xl md:text-4xl shadow-inner shrink-0">
+                            🚨
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="active-tab-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-white/20 text-white backdrop-blur-xs border border-white/20">
+                                    Sensations & Red Flags
+                                </span>
+                                <span id="active-tab-count" class="text-xs font-semibold text-white/80 bg-black/20 px-2.5 py-0.5 rounded-full">
+                                    9 expressions clés
+                                </span>
+                            </div>
+                            <h2 id="active-tab-title" class="text-2xl md:text-3xl font-black tracking-tight mt-1">
+                                1. Douleur & Sécurité
+                            </h2>
+                            <p id="active-tab-desc" class="text-xs md:text-sm text-white/90 mt-1 max-w-2xl leading-relaxed">
+                                Description de l'étape clinique.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Filtre par région du corps (Body Part) intégré dans la bannière -->
+                    <div class="flex items-center gap-1 bg-black/25 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 overflow-x-auto self-start lg:self-center">
+                        <span class="text-[11px] font-bold text-white/80 px-2 flex items-center gap-1 shrink-0">
+                            🎯 Cible :
+                        </span>
+                        <button onclick="setBodyFilter('ALL')" data-filter="ALL" class="body-filter-btn active px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-white text-slate-900 shadow-xs">Tout</button>
+                        <button onclick="setBodyFilter('GLOBAL')" data-filter="GLOBAL" class="body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15">🧍 Global</button>
+                        <button onclick="setBodyFilter('CERVICAL')" data-filter="CERVICAL" class="body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15">🧣 Cervical</button>
+                        <button onclick="setBodyFilter('TRONC')" data-filter="TRONC" class="body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15">🦴 Tronc</button>
+                        <button onclick="setBodyFilter('MB SUP')" data-filter="MB SUP" class="body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15">💪 Mb Sup</button>
+                        <button onclick="setBodyFilter('MB INF')" data-filter="MB INF" class="body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15">🦵 Mb Inf</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conteneur des cartes de vocabulaire / phrases -->
+            <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-8">
+                <!-- Injecté par JS -->
+            </div>
+
+            <!-- Vue Impression Complète (Masquée à l'écran par défaut) -->
+            <div id="print-all-container" class="hidden print-only">
+                <!-- Généré dynamiquement pour l'impression d'une fiche clinique complète -->
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL : CONSTRUCTEUR DE PHRASES PRÉ-CONSTRUITES (Interactif) -->
+    <div id="builderModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-fadeIn">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="ph-fill ph-magic-wand text-amber-400 text-2xl"></i>
+                    <div>
+                        <h3 class="font-bold text-lg">Constructeur de Consignes Ostéopathiques</h3>
+                        <p class="text-xs text-slate-400">Assemblez une phrase sur-mesure en 3 clics pour guider votre patient</p>
+                    </div>
+                </div>
+                <button onclick="toggleBuilderModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <!-- Sélecteurs des 3 briques -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-teal-700 mb-1.5">1. Position de départ</label>
+                        <select id="build-part1" onchange="updateBuiltSentence()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-teal-500">
+                            <option value="Lie flat on your back with both knees bent|Allongez-vous sur le dos avec les deux genoux fléchis">Sur le dos, genoux fléchis</option>
+                            <option value="Stand up straight with your feet shoulder-width apart|Tenez-vous droit, les pieds écartés de la largeur des épaules">Debout, pieds largeur d'épaules</option>
+                            <option value="Sit up on the edge of the table and fold your arms on your chest|Asseyez-vous au bord de la table et croisez les bras sur la poitrine">Assis, bras croisés sur la poitrine</option>
+                            <option value="With your hands clasped behind your head|Avec les mains croisées derrière la tête">Mains croisées derrière la tête</option>
+                            <option value="Lie on your stomach on the mat|Allongez-vous sur le ventre sur le tapis">Allongé sur le ventre</option>
+                            <option value="Stand with your legs together facing a corner|Tenez-vous debout, jambes jointes face à un coin du mur">Debout face à un angle de mur</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1.5">2. Action / Mouvement</label>
+                        <select id="build-part2" onchange="updateBuiltSentence()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-500">
+                            <option value="push the small of your back flat on the surface|poussez le bas de votre dos à plat contre la table">Plaquer le bas du dos</option>
+                            <option value="slowly lift your buttocks off the table|soulevez lentement vos fesses de la table">Soulever lentement le bassin</option>
+                            <option value="pull your knee towards your chest|tirez votre genou vers votre poitrine">Tirer le genou vers la poitrine</option>
+                            <option value="tuck your chin to your chest and curl your trunk|amenez votre menton à la poitrine et enroulez votre buste">Rentrer le menton et enrouler le buste</option>
+                            <option value="tilt your head to the side and drop your ear toward your shoulder|inclinez la tête sur le côté et amenez l'oreille vers l'épaule">Incliner la tête (oreille/épaule)</option>
+                            <option value="lean sideways as far as you comfortably can|penchez-vous sur le côté aussi loin que possible sans forcer">Incliner le tronc sur le côté</option>
+                            <option value="place your hands on your waist and bend backwards|placez vos mains sur la taille et penchez-vous en arrière">Mains sur la taille, extension du dos</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">3. Consigne de sécurité / Temps</label>
+                        <select id="build-part3" onchange="updateBuiltSentence()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:border-amber-500">
+                            <option value="maintain this position for 15 to 30 seconds, and do not hold your breath.|maintenez cette position 15 à 30 secondes, et ne retenez pas votre respiration.">Maintenir 15-30s + Respirer</option>
+                            <option value="go until you feel a gentle stretch, then return to the starting position.|allez jusqu'à sentir un étirement modéré, puis revenez à la position de départ.">Étirement doux + Retour départ</option>
+                            <option value="do not cause pain, and repeat to the opposite side.|ne provoquez pas de douleur, et répétez de l'autre côté.">Sans douleur + Côté opposé</option>
+                            <option value="stop immediately if it triggers the familiar pinch.|arrêtez immédiatement si cela réveille le pincement habituel.">Stop si douleur / pincement</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Résultat généré -->
+                <div class="bg-gradient-to-r from-teal-50 to-emerald-50 border-2 border-teal-200 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="space-y-2 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-teal-700 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">Phrase Anglaise à prononcer</span>
+                        </div>
+                        <p id="built-en" class="text-lg md:text-xl font-bold text-slate-900 leading-snug">
+                            "Lie flat on your back with both knees bent, push the small of your back flat on the surface, maintain this position for 15 to 30 seconds, and do not hold your breath."
+                        </p>
+                        <p id="built-fr" class="text-sm text-teal-800 font-medium italic">
+                            → Allongez-vous sur le dos avec les deux genoux fléchis, poussez le bas de votre dos à plat contre la table, maintenez cette position 15 à 30 secondes, et ne retenez pas votre respiration.
+                        </p>
+                    </div>
+
+                    <div class="flex md:flex-col gap-2 shrink-0">
+                        <button onclick="speakBuiltSentence()" class="bg-teal-600 hover:bg-teal-500 text-white font-semibold px-4 py-3 rounded-xl flex items-center gap-2 shadow-md transition">
+                            <i class="ph-fill ph-speaker-high text-xl"></i>
+                            <span>Écouter</span>
+                        </button>
+                        <button onclick="copyBuiltSentence()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm transition">
+                            <i class="ph ph-copy text-lg"></i>
+                            <span>Copier</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL : GÉNÉRATEUR DE QR CODE POUR L'ÉCOLE & LA CLINIQUE -->
+    <div id="qrModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-gradient-to-r from-slate-900 to-teal-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-teal-500/20 p-2 rounded-xl border border-teal-400/30">
+                        <i class="ph-bold ph-qr-code text-teal-300 text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Accès Rapide par QR Code</h3>
+                        <p class="text-xs text-teal-200/80">À scanner sur tablette ou afficher en clinique</p>
+                    </div>
+                </div>
+                <button onclick="toggleQrModal()" class="text-slate-300 hover:text-white p-1.5 rounded-lg">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 flex flex-col items-center text-center space-y-4">
+                <!-- Champ modifiable pour le lien d'hébergement -->
+                <div class="w-full text-left">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        🔗 Lien URL du Guide (modifiez-le dès qu'il est en ligne)
+                    </label>
+                    <div class="flex gap-2">
+                        <input 
+                            type="url" 
+                            id="qrUrlInput" 
+                            oninput="generateQRCode()"
+                            placeholder="https://votre-ecole.github.io/osteoguide" 
+                            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-teal-600"
+                        >
+                        <button onclick="copyQrUrl()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold border border-slate-300 transition" title="Copier le lien">
+                            <i class="ph-bold ph-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Zone d'affichage du QR Code encadrée façon affiche médicale -->
+                <div class="bg-gradient-to-b from-teal-50 to-white p-5 rounded-2xl border-2 border-teal-200 shadow-inner flex flex-col items-center">
+                    <span class="text-[11px] font-black uppercase tracking-widest text-teal-800 mb-3">
+                        🦴 OsteoGuide EN/FR • Clinique
+                    </span>
+                    <div id="qrcode-container" class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex items-center justify-center"></div>
+                    <p class="text-[11px] text-slate-500 font-medium mt-3 max-w-[230px]">
+                        Scannez ce QR Code avec l'appareil photo d'un téléphone ou d'une tablette pour ouvrir le guide.
+                    </p>
+                </div>
+
+                <!-- Boutons Télécharger PNG & Imprimer Affiche QR -->
+                <div class="grid grid-cols-2 gap-3 w-full pt-1">
+                    <button onclick="downloadQRCode()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition">
+                        <i class="ph-bold ph-download-simple text-base"></i>
+                        <span>Télécharger PNG</span>
+                    </button>
+                    <button onclick="printPosterWithQR()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition">
+                        <i class="ph-bold ph-printer text-base text-teal-400"></i>
+                        <span>Imprimer Affiche QR</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 transform translate-y-20 opacity-0 transition-all duration-300 z-50 no-print">
+        <i class="ph-fill ph-check-circle text-teal-400 text-xl"></i>
+        <span id="toast-msg" class="text-sm font-medium">Copié dans le presse-papier !</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // BASE DE DONNÉES COMPLÈTE DU GUIDE CLINIQUE (Avec Thèmes Couleurs & SVG)
+        // =========================================================================
+        const clinicalSections = [
+            {
+                id: 'sec1',
+                tabTitle: '1. Douleur & Sécurité',
+                tabSub: 'Sensations & Red Flags',
+                emoji: '🚨',
+                tabActiveBg: 'bg-red-800 text-white border-amber-400',
+                tabInactiveBg: 'bg-red-950/70 text-red-100 hover:bg-red-900 border-red-700',
+                bannerGradient: 'from-red-950 via-red-900 to-rose-800',
+                pageBg: 'bg-rose-50/70',
+                cardAccent: 'border-red-200 hover:border-red-400',
+                badgeColor: 'bg-red-100 text-red-900 border-red-200',
+                btnColor: 'bg-red-700 hover:bg-red-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg>`,
+                desc: 'Évaluation de la douleur, tensions musculaires, consentement et dépistage des drapeaux rouges (Queue de cheval).',
+                items: [
+                    { subcat: 'Drapeau Rouge (Urgence)', body: 'GLOBAL', emoji: '🆘', en: 'Any loss of bladder control or numbness around the saddle area?', fr: 'Troubles pour uriner ou engourdissement en selle (périnée) ?', alert: true },
+                    { subcat: 'Règle d’Or Clinique', body: 'GLOBAL', emoji: '🛑', en: 'Do Not Cause Pain.', fr: 'Ne provoquez pas de douleur.', alert: true },
+                    { subcat: 'Seuil de Tolérance', body: 'GLOBAL', emoji: '✋', en: 'Stop if it triggers the pain.', fr: 'Arrêtez si cela déclenche la douleur.' },
+                    { subcat: 'Palpation / Sensibilité', body: 'GLOBAL', emoji: '👆', en: 'Tell me if this is tender.', fr: 'Dites-moi si cette zone est sensible au toucher.' },
+                    { subcat: 'Douleur Habituelle', body: 'TRONC', emoji: '⚡', en: 'Does leaning that way bring on the familiar pinch?', fr: 'Est-ce que vous incliner ainsi réveille le pincement habituel ?' },
+                    { subcat: 'Consentement / Étirement', body: 'GLOBAL', emoji: '🧘', en: 'Go until you feel a gentle stretch, then stop.', fr: 'Allez jusqu’à sentir un étirement modéré, puis stoppez.' },
+                    { subcat: 'Respiration', body: 'GLOBAL', emoji: '🌬️', en: 'Do not hold your breath.', fr: 'Ne retenez pas votre respiration.' },
+                    { subcat: 'Adjectif Clinique', body: 'GLOBAL', emoji: '🪢', en: 'Tight / Stiff (e.g., Your neck muscles feel very tight and stiff).', fr: 'Contractée / Raide (ex : Vos muscles du cou sont très contractés et raides).' },
+                    { subcat: 'Adjectif Clinique', body: 'GLOBAL', emoji: '💪', en: 'Sore (e.g., You might feel a little sore after the session).', fr: 'Courbaturé / Endolori (ex : Vous pourriez avoir de légères courbatures).' }
+                ]
+            },
+            {
+                id: 'sec2',
+                tabTitle: '2. Positions & Table',
+                tabSub: 'Installation du patient',
+                emoji: '🛌',
+                tabActiveBg: 'bg-sky-700 text-white border-cyan-300',
+                tabInactiveBg: 'bg-sky-950/70 text-sky-100 hover:bg-sky-900 border-sky-700',
+                bannerGradient: 'from-sky-950 via-blue-900 to-cyan-800',
+                pageBg: 'bg-sky-50/70',
+                cardAccent: 'border-sky-200 hover:border-sky-400',
+                badgeColor: 'bg-sky-100 text-sky-900 border-sky-200',
+                btnColor: 'bg-sky-700 hover:bg-sky-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z"/></svg>`,
+                desc: 'Consignes précises pour installer le patient en décubitus dorsal (supine), ventral (prone), latéral ou assis.',
+                items: [
+                    { subcat: 'Décubitus Dorsal (Supine)', body: 'GLOBAL', emoji: '🛏️', en: 'Lie flat on your back, face up.', fr: 'Allongez-vous à plat sur le dos, visage vers le haut (décubitus dorsal).' },
+                    { subcat: 'Décubitus Ventral (Prone)', body: 'GLOBAL', emoji: '💆', en: 'Turn over onto your stomach, face down into the face hole.', fr: 'Tournez-vous sur le ventre, visage dans la têtière (décubitus ventral).' },
+                    { subcat: 'Sur le Tapis (Exercices)', body: 'GLOBAL', emoji: '🧘‍♂️', en: 'Lie on your stomach on a mat.', fr: 'Allongez-vous sur le ventre sur un tapis.' },
+                    { subcat: 'Décubitus Latéral', body: 'GLOBAL', emoji: '↪️', en: 'Turn onto your left side, facing toward me.', fr: 'Tournez-vous sur le côté gauche, face à moi.' },
+                    { subcat: 'Position Assise', body: 'GLOBAL', emoji: '🪑', en: 'Swing your legs over the side and sit up on the edge.', fr: 'Basculez vos jambes sur le côté et asseyez-vous au bord de la table.' },
+                    { subcat: 'Assis Dos au Mur', body: 'TRONC', emoji: '🧱', en: 'Sit with your back against the wall / window.', fr: 'Asseyez-vous le dos contre le mur / la fenêtre.' },
+                    { subcat: 'Ajustement sur Table', body: 'GLOBAL', emoji: '⬇️', en: 'Scoot down toward my end of the table.', fr: 'Glissez un peu vers le bas / vers mon extrémité de la table.' },
+                    { subcat: 'Ajustement Bassin', body: 'TRONC', emoji: '⬅️', en: 'Slide your hips back slightly.', fr: 'Reculez légèrement vos hanches.' },
+                    { subcat: 'Alignement Surface', body: 'TRONC', emoji: '📏', en: 'Keep your back flat on the surface.', fr: 'Gardez le dos bien à plat sur la surface.' }
+                ]
+            },
+            {
+                id: 'sec3',
+                tabTitle: '3. Testing Global',
+                tabSub: 'Bilan debout & marche',
+                emoji: '🚶',
+                tabActiveBg: 'bg-indigo-700 text-white border-amber-300',
+                tabInactiveBg: 'bg-indigo-950/70 text-indigo-100 hover:bg-indigo-900 border-indigo-700',
+                bannerGradient: 'from-indigo-950 via-indigo-900 to-violet-800',
+                pageBg: 'bg-indigo-50/70',
+                cardAccent: 'border-indigo-200 hover:border-indigo-400',
+                badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-200',
+                btnColor: 'bg-indigo-700 hover:bg-indigo-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/></svg>`,
+                desc: 'Observation posturale debout, tests actifs globaux (flexion avant, marche, dissociation tête/buste).',
+                items: [
+                    { subcat: 'Posture de Base', body: 'GLOBAL', emoji: '🧍', en: 'Stand up straight with your feet shoulder-width apart.', fr: 'Tenez-vous droit, les pieds écartés de la largeur des épaules.' },
+                    { subcat: 'Posture Droite', body: 'GLOBAL', emoji: '⬆️', en: 'Stand up straight.', fr: 'Tenez-vous bien droit.' },
+                    { subcat: 'Test Flexion Antérieure', body: 'TRONC', emoji: '🙇', en: 'Curl your head forward and reach down to touch your feet with your hands, without pain and without bending your knees.', fr: 'Enroulez la tête vers l’avant et allez toucher vos pieds avec vos mains, sans douleur et sans plier les genoux.' },
+                    { subcat: 'Test de Marche', body: 'GLOBAL', emoji: '👣', en: 'Walk straight ahead up to the wall, then turn around and walk back.', fr: 'Marchez tout droit jusqu’au mur, puis faites demi-tour et revenez.' },
+                    { subcat: 'Rotation Dissociée', body: 'CERVICAL', emoji: '🔄', en: 'Turn your head to the right, then to the left, and then turn with your whole trunk.', fr: 'Tournez la tête à droite, puis à gauche, puis tournez avec tout le buste.' },
+                    { subcat: 'Position Accroupie', body: 'MB INF', emoji: '🏋️', en: 'Lower yourself into a crouched position, keeping your heels on the floor if possible.', fr: 'Mettez-vous en position accroupie, en gardant les talons au sol si possible.' },
+                    { subcat: 'Retour Initial', body: 'GLOBAL', emoji: '↩️', en: 'Return to the starting position.', fr: 'Revenez à la position de départ.' }
+                ]
+            },
+            {
+                id: 'sec4',
+                tabTitle: '4. Rachis Cervical',
+                tabSub: 'Inclinaison, Rotation, Flex/Ext',
+                emoji: '🧣',
+                tabActiveBg: 'bg-purple-700 text-white border-pink-300',
+                tabInactiveBg: 'bg-purple-950/70 text-purple-100 hover:bg-purple-900 border-purple-700',
+                bannerGradient: 'from-purple-950 via-purple-900 to-fuchsia-800',
+                pageBg: 'bg-purple-50/70',
+                cardAccent: 'border-purple-200 hover:border-purple-400',
+                badgeColor: 'bg-purple-100 text-purple-900 border-purple-200',
+                btnColor: 'bg-purple-700 hover:bg-purple-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm9 11v-1a7 7 0 0 0-7-7h-4a7 7 0 0 0-7 7v1h2v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1z"/></svg>`,
+                desc: 'Mobilité analytique du rachis cervical : inclinaisons latérales, rotations, flexion et extension.',
+                items: [
+                    { subcat: 'Inclinaison Latérale', body: 'CERVICAL', emoji: '↔️', en: 'Tilt your head to the right / left.', fr: 'Inclinez la tête vers la droite / la gauche.' },
+                    { subcat: 'Inclinaison (Repère Oreille)', body: 'CERVICAL', emoji: '👂', en: 'Bring your right ear down toward your shoulder.', fr: 'Amenez l’oreille droite vers l’épaule.' },
+                    { subcat: 'Inclinaison Épaules Basses', body: 'CERVICAL', emoji: '⬇️', en: 'Drop your ear to your shoulder, keeping both shoulders relaxed and down.', fr: 'Laissez tomber votre oreille vers votre épaule, en gardant les deux épaules relâchées et basses.' },
+                    { subcat: 'Rotation Cervicale', body: 'CERVICAL', emoji: '🔁', en: 'Turn your head to the right / to the left.', fr: 'Tournez la tête vers la droite / vers la gauche.' },
+                    { subcat: 'Flexion Cervicale', body: 'CERVICAL', emoji: '👇', en: 'Look down and tuck your chin to your chest.', fr: 'Regardez vers le bas et amenez votre menton à votre poitrine.' },
+                    { subcat: 'Extension Cervicale', body: 'CERVICAL', emoji: '👆', en: 'Look up toward the ceiling.', fr: 'Regardez vers le haut (vers le plafond).' },
+                    { subcat: 'Mains Derrière la Tête', body: 'CERVICAL', emoji: '🙌', en: 'With your hands behind your head, gently bring your elbows forward.', fr: 'Les mains derrière la tête, ramenez doucement vos coudes vers l’avant.' }
+                ]
+            },
+            {
+                id: 'sec5',
+                tabTitle: '5. Thoraco-Lombaire',
+                tabSub: 'Buste, Bassin & Inclinaisons',
+                emoji: '🦴',
+                tabActiveBg: 'bg-emerald-700 text-white border-lime-300',
+                tabInactiveBg: 'bg-emerald-950/70 text-emerald-100 hover:bg-emerald-900 border-emerald-700',
+                bannerGradient: 'from-emerald-950 via-emerald-900 to-teal-800',
+                pageBg: 'bg-emerald-50/70',
+                cardAccent: 'border-emerald-200 hover:border-emerald-400',
+                badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
+                btnColor: 'bg-emerald-700 hover:bg-emerald-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.1 0 2 .9 2 2v2c0 1.1-.9 2-2 2s-2-.9-2-2V4c0-1.1.9-2 2-2zm0 7c1.1 0 2 .9 2 2v2c0 1.1-.9 2-2 2s-2-.9-2-2v-2c0-1.1.9-2 2-2zm0 7c1.1 0 2 .9 2 2v2c0 1.1-.9 2-2 2s-2-.9-2-2v-2c0-1.1.9-2 2-2z"/></svg>`,
+                desc: 'Mobilité du tronc, rétroversion du bassin, inclinaisons latérales, extension lombaire et gainage.',
+                items: [
+                    { subcat: 'Inclinaison (Repère Cuisse)', body: 'TRONC', emoji: '📐', en: 'Slide your hand down the outside of your right leg.', fr: 'Glissez la main le long de la face externe de votre cuisse droite.' },
+                    { subcat: 'Inclinaison Latérale', body: 'TRONC', emoji: '〰️', en: 'Lean sideways to the left, as far as you comfortably can.', fr: 'Penchez-vous sur le côté gauche, aussi loin que possible sans forcer.' },
+                    { subcat: 'Inclinaison Pure', body: 'TRONC', emoji: '🧭', en: 'Bend your trunk to one side without twisting your shoulders.', fr: 'Inclinez le buste d’un côté sans tourner les épaules.' },
+                    { subcat: 'Symétrie', body: 'TRONC', emoji: '⚖️', en: 'Repeat to the opposite side.', fr: 'Répétez de l’autre côté.' },
+                    { subcat: 'Extension Lombaire', body: 'TRONC', emoji: '🏹', en: 'Place your hands on your back firmly at your waist level and bend backwards.', fr: 'Placez vos mains fermement dans le bas du dos au niveau de la taille et penchez-vous en arrière.' },
+                    { subcat: 'Bascule du Bassin', body: 'TRONC', emoji: '🔄', en: 'Tilt your pelvis and push the small of your back flat on the surface.', fr: 'Inclinez votre bassin et poussez le bas de votre dos à plat contre la table.' },
+                    { subcat: 'Pont Fessier (Bridge)', body: 'TRONC', emoji: '🌉', en: 'Slowly lift your buttocks off the table.', fr: 'Soulevez lentement vos fesses de la table.' },
+                    { subcat: 'Enroulement du Buste', body: 'TRONC', emoji: '🐚', en: 'Curling your trunk forward, reach your arms in front of you.', fr: 'En enroulant votre buste vers l’avant, tendez vos bras devant vous.' },
+                    { subcat: 'Engagement Abdominal', body: 'TRONC', emoji: '⬆️', en: 'Draw your navel up and in.', fr: 'Rentrez le nombril vers le haut et l’intérieur.' }
+                ]
+            },
+            {
+                id: 'sec6',
+                tabTitle: '6. Membres & Exercices',
+                tabSub: 'Mb Sup, Mb Inf & Étirements',
+                emoji: '💪',
+                tabActiveBg: 'bg-amber-600 text-white border-yellow-200',
+                tabInactiveBg: 'bg-amber-950/70 text-amber-100 hover:bg-amber-900 border-amber-700',
+                bannerGradient: 'from-amber-900 via-orange-800 to-amber-700',
+                pageBg: 'bg-amber-50/70',
+                cardAccent: 'border-amber-200 hover:border-amber-400',
+                badgeColor: 'bg-amber-100 text-amber-900 border-amber-200',
+                btnColor: 'bg-amber-600 hover:bg-amber-500 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg>`,
+                desc: 'Consignes pour les membres supérieurs, membres inférieurs et exercices d’auto-étirement à la maison.',
+                items: [
+                    { subcat: 'Membre Inférieur (Genoux)', body: 'MB INF', emoji: '🦵', en: 'Lie on your back with both knees bent and your feet flat on the table.', fr: 'Allongez-vous sur le dos avec les deux genoux fléchis et les pieds à plat sur la table.' },
+                    { subcat: 'Étirement Hanche / Lombaire', body: 'MB INF', emoji: '🫂', en: 'Clasp your hands behind your thigh and pull it towards your chest.', fr: 'Croisez les mains derrière votre cuisse et tirez-la vers votre poitrine.' },
+                    { subcat: 'Membre Supérieur (Bras)', body: 'MB SUP', emoji: '🙅', en: 'Fold your arms on your chest.', fr: 'Croisez les bras sur votre poitrine.' },
+                    { subcat: 'Membre Supérieur (Extension)', body: 'MB SUP', emoji: '🙌', en: 'Reach your arms in front of you at shoulder height.', fr: 'Tendez vos bras vers l’avant à hauteur d’épaules.' },
+                    { subcat: 'Étirement Pectoraux (Angle)', body: 'MB SUP', emoji: '📐', en: 'Stand with your legs together facing a corner, placing your palms against the opposite walls of the corner.', fr: 'Tenez-vous debout, jambes jointes face à un coin du mur, les paumes contre les deux murs opposés de l’angle.' },
+                    { subcat: 'Appui Podal / Mollets', body: 'MB INF', emoji: '🦶', en: 'Keep your heels firmly on the floor.', fr: 'Gardez vos talons fermement posés au sol.' },
+                    { subcat: 'Progression Étirement', body: 'MB INF', emoji: '👣', en: 'Gradually increasing your distance from the wall to deepen the stretch.', fr: 'En augmentant progressivement votre distance par rapport au mur pour accentuer l’étirement.' },
+                    { subcat: 'Durée de Maintien', body: 'GLOBAL', emoji: '⏱️', en: 'Maintain this position for 15 to 30 seconds.', fr: 'Maintenez cette position pendant 15 à 30 secondes.' }
+                ]
+            },
+            {
+                id: 'sec7',
+                tabTitle: '7. Fin de Consultation',
+                tabSub: 'Lever, Conseils & Suivi',
+                emoji: '🤝',
+                tabActiveBg: 'bg-teal-700 text-white border-emerald-300',
+                tabInactiveBg: 'bg-teal-950/70 text-teal-100 hover:bg-teal-900 border-teal-700',
+                bannerGradient: 'from-teal-950 via-teal-800 to-cyan-700',
+                pageBg: 'bg-teal-50/70',
+                cardAccent: 'border-teal-200 hover:border-teal-400',
+                badgeColor: 'bg-teal-100 text-teal-900 border-teal-200',
+                btnColor: 'bg-teal-700 hover:bg-teal-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
+                desc: 'Sécurisation du lever de table (hypotension orthostatique) et explication des réactions post-séance.',
+                items: [
+                    { subcat: 'Sécurité au Lever', body: 'GLOBAL', emoji: '💫', en: 'Take your time getting up; sit on the edge for a few seconds so you don’t feel lightheaded or dizzy.', fr: 'Prenez votre temps pour vous relever ; restez assis au bord quelques secondes pour ne pas avoir la tête qui tourne.' },
+                    { subcat: 'Courbatures Post-Séance', body: 'GLOBAL', emoji: '🏋️‍♂️', en: 'You might feel mild soreness, like after a workout, for 24 to 48 hours.', fr: 'Vous pourriez ressentir de légères courbatures, comme après une séance de sport, pendant 24 à 48 heures.' },
+                    { subcat: 'Fluctuation des Symptômes', body: 'GLOBAL', emoji: '📈', en: 'It is common for symptoms to briefly fluctuate before settling down.', fr: 'Il est fréquent que les symptômes fluctuent brièvement avant de se calmer.' },
+                    { subcat: 'Intégration & Suivi', body: 'GLOBAL', emoji: '📞', en: 'Give it a couple of days to integrate. If you have any sudden concerns, don’t hesitate to reach out.', fr: 'Laissez quelques jours à votre corps pour intégrer le traitement. Si vous avez la moindre inquiétude soudaine, n’hésitez pas à nous recontacter.' }
+                ]
+            },
+            {
+                id: 'sec8',
+                tabTitle: '8. Capsules Live (Déc.)',
+                tabSub: '6 Mises en scène vidéo',
+                emoji: '🎬',
+                tabActiveBg: 'bg-pink-700 text-white border-amber-300',
+                tabInactiveBg: 'bg-pink-950/70 text-pink-100 hover:bg-pink-900 border-pink-700',
+                bannerGradient: 'from-pink-950 via-rose-800 to-pink-700',
+                pageBg: 'bg-pink-50/70',
+                cardAccent: 'border-pink-200 hover:border-pink-400',
+                badgeColor: 'bg-pink-100 text-pink-900 border-pink-200',
+                btnColor: 'bg-pink-700 hover:bg-pink-600 text-white',
+                bannerSvg: `<svg class="w-40 h-40 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>`,
+                desc: 'Scénarios prêts à tourner en décembre (5-6 capsules live) pour démontrer l’utilisation de ce guide en consultation.',
+                isCapsules: true,
+                capsules: [
+                    {
+                        num: 'Capsule 1 • 45 sec',
+                        title: 'L’Anamnèse & Dépistage Red Flags',
+                        role: 'Étudiant 1ère/2ème année + Patient anglophone',
+                        scriptEn: '"Before we start, any loss of bladder control or numbness around the saddle area? Tell me if this is tender when I press here, and stop me immediately if it triggers the pain."',
+                        action: 'Montrer l’étudiant cliquant sur l’onglet rouge "1. Douleur & Sécurité" sur tablette avant de palper.'
+                    },
+                    {
+                        num: 'Capsule 2 • 45 sec',
+                        title: 'Testing Global Debout & Marche',
+                        role: 'Étudiant 3ème année + Patient',
+                        scriptEn: '"Stand up straight with your feet shoulder-width apart. Curl your head forward and reach down to touch your feet with your hands, without pain and without bending your knees."',
+                        action: 'Filmer le bilan actif debout puis la rotation dissociée tête / buste.'
+                    },
+                    {
+                        num: 'Capsule 3 • 40 sec',
+                        title: 'Installation sur la Table (Supine / Prone)',
+                        role: 'Binôme étudiants en salle de pratique',
+                        scriptEn: '"Turn over onto your stomach, face down into the face hole. Scoot down toward my end of the table and slide your hips back slightly."',
+                        action: 'Illustrer la fluidité des transitions sur table grâce aux consignes de l’onglet 2.'
+                    },
+                    {
+                        num: 'Capsule 4 • 50 sec',
+                        title: 'Mobilité Cervicale & Consentement',
+                        role: 'Étudiant + Patient cervicalgique',
+                        scriptEn: '"Drop your ear to your shoulder, keeping both shoulders relaxed and down. Go until you feel a gentle stretch, then stop. Do not hold your breath."',
+                        action: 'Utiliser le bouton Audio (synthèse vocale) sur la tablette pour vérifier la prononciation.'
+                    },
+                    {
+                        num: 'Capsule 5 • 50 sec',
+                        title: 'Prescription d’Exercice (Bascule & Pont)',
+                        role: 'Étudiant 4ème/5ème année + Patient lombalgique',
+                        scriptEn: '"Lie flat on your back with both knees bent. Tilt your pelvis, push the small of your back flat on the surface, and slowly lift your buttocks off the table. Maintain for 15 seconds."',
+                        action: 'Utiliser le "Constructeur de Phrases" en haut de l’écran pour assembler l’exercice sur-mesure.'
+                    },
+                    {
+                        num: 'Capsule 6 • 40 sec',
+                        title: 'Fin de Séance & Conseils Post-Traitement',
+                        role: 'Étudiant + Patient en fin de consultation',
+                        scriptEn: '"Swing your legs over the side and sit on the edge for a few seconds so you don’t feel dizzy. You might feel mild soreness, like after a workout, for 24 to 48 hours."',
+                        action: 'Clôturer la vidéo en montrant le mode impression A4/A3 affiché dans le box de consultation.'
+                    }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // ÉTAT DE L'APPLICATION & INITIALISATION
+        // =========================================================================
+        let activeSectionId = 'sec1';
+        let activeBodyFilter = 'ALL';
+        let searchQuery = '';
+
+        function initApp() {
+            renderTabs();
+            renderContent();
+
+            // Écouteurs de recherche
+            const searchInput = document.getElementById('searchInput');
+            const clearBtn = document.getElementById('clearSearchBtn');
+
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.trim().toLowerCase();
+                clearBtn.classList.toggle('hidden', searchQuery === '');
+                renderContent();
+            });
+
+            clearBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchInput.value = '';
+                clearBtn.classList.add('hidden');
+                renderContent();
+            });
+
+            // Initialiser le constructeur de phrases
+            updateBuiltSentence();
+        }
+
+        // =========================================================================
+        // RENDU DES ONGLETS LATÉRAUX COLORÉS (Façon Semainier)
+        // =========================================================================
+        function renderTabs() {
+            const container = document.getElementById('tabs-container');
+            container.innerHTML = '';
+
+            clinicalSections.forEach(sec => {
+                const isActive = sec.id === activeSectionId && searchQuery === '';
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    activeSectionId = sec.id;
+                    if (searchQuery !== '') {
+                        searchQuery = '';
+                        document.getElementById('searchInput').value = '';
+                        document.getElementById('clearSearchBtn').classList.add('hidden');
+                    }
+                    renderTabs();
+                    renderContent();
+                };
+
+                btn.className = `binder-tab w-full text-left px-3.5 py-2.5 rounded-l-2xl flex items-center gap-3 cursor-pointer ${
+                    isActive 
+                        ? `${sec.tabActiveBg} active font-bold` 
+                        : `${sec.tabInactiveBg} font-medium`
+                }`;
+
+                btn.innerHTML = `
+                    <span class="text-xl shrink-0 drop-shadow-xs">${sec.emoji}</span>
+                    <div class="overflow-hidden">
+                        <div class="text-xs md:text-[13px] truncate leading-tight">${sec.tabTitle}</div>
+                        <div class="text-[10px] opacity-80 truncate mt-0.5">${sec.tabSub}</div>
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // =========================================================================
+        // FILTRE PAR RÉGION DU CORPS (Body Part)
+        // =========================================================================
+        function setBodyFilter(filter) {
+            activeBodyFilter = filter;
+            document.querySelectorAll('.body-filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'body-filter-btn active px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+                } else {
+                    btn.className = 'body-filter-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold transition text-white/85 hover:bg-white/15';
+                }
+            });
+            renderContent();
+        }
+
+        // =========================================================================
+        // RENDU PRINCIPAL DES CARTES & DE LA BANNIÈRE IMMERSIVE
+        // =========================================================================
+        function renderContent() {
+            const grid = document.getElementById('cards-grid');
+            const banner = document.getElementById('section-banner');
+            const mainContent = document.getElementById('main-content');
+            const titleEl = document.getElementById('active-tab-title');
+            const descEl = document.getElementById('active-tab-desc');
+            const badgeEl = document.getElementById('active-tab-badge');
+            const emojiEl = document.getElementById('active-tab-emoji');
+            const countEl = document.getElementById('active-tab-count');
+            const bannerSvgEl = document.getElementById('banner-svg');
+
+            grid.innerHTML = '';
+
+            // Mode Recherche Globale across toutes les sections
+            if (searchQuery !== '') {
+                banner.className = 'rounded-3xl p-5 md:p-6 mb-6 text-white shadow-lg relative overflow-hidden no-print transition-all duration-300 bg-gradient-to-r from-slate-900 via-slate-800 to-teal-900';
+                mainContent.className = 'flex-1 bg-slate-100 overflow-y-auto p-4 md:p-6 lg:p-7 transition-colors duration-300';
+                emojiEl.textContent = '🔍';
+                badgeEl.textContent = 'Recherche Globale';
+                titleEl.textContent = `Résultats pour « ${searchQuery} »`;
+                descEl.textContent = 'Recherche instantanée dans tout le vocabulaire clinique franco-anglais.';
+                bannerSvgEl.innerHTML = '';
+
+                let results = [];
+                clinicalSections.forEach(sec => {
+                    if (sec.items) {
+                        sec.items.forEach(item => {
+                            const matchText = `${item.en} ${item.fr} ${item.subcat} ${item.body}`.toLowerCase();
+                            const matchBody = activeBodyFilter === 'ALL' || item.body === activeBodyFilter;
+                            if (matchText.includes(searchQuery) && matchBody) {
+                                results.push({ ...item, sectionName: sec.tabTitle, sectionTheme: sec });
+                            }
+                        });
+                    }
+                });
+
+                countEl.textContent = `${results.length} résultat(s)`;
+
+                if (results.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-xs">
+                            <div class="text-4xl mb-2">🤷‍♂️</div>
+                            <h3 class="font-bold text-slate-800 text-lg">Aucune phrase trouvée</h3>
+                            <p class="text-sm text-slate-500 mt-1">Essayez un autre mot-clé en français ou en anglais (ex: "dos", "back", "head", "genoux").</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                results.forEach(item => {
+                    grid.appendChild(createPhraseCard(item, item.sectionName, item.sectionTheme));
+                });
+                return;
+            }
+
+            // Mode Onglet Actif Standard avec Univers Couleur Dédié
+            const currentSection = clinicalSections.find(s => s.id === activeSectionId);
+            banner.className = `rounded-3xl p-5 md:p-6 mb-6 text-white shadow-lg relative overflow-hidden no-print transition-all duration-300 bg-gradient-to-r ${currentSection.bannerGradient}`;
+            mainContent.className = `flex-1 ${currentSection.pageBg} overflow-y-auto p-4 md:p-6 lg:p-7 transition-colors duration-300`;
+            emojiEl.textContent = currentSection.emoji;
+            badgeEl.textContent = currentSection.tabSub;
+            titleEl.textContent = currentSection.tabTitle;
+            descEl.textContent = currentSection.desc;
+            bannerSvgEl.innerHTML = currentSection.bannerSvg || '';
+
+            // Affichage spécial pour l'onglet 8 : Capsules Live de Décembre
+            if (currentSection.isCapsules) {
+                countEl.textContent = `${currentSection.capsules.length} scénarios vidéo`;
+                currentSection.capsules.forEach(cap => {
+                    const card = document.createElement('div');
+                    card.className = `phrase-card bg-white rounded-2xl p-5 border-2 ${currentSection.cardAccent} shadow-sm flex flex-col justify-between`;
+                    card.innerHTML = `
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="bg-pink-100 text-pink-900 border border-pink-200 text-xs font-extrabold px-2.5 py-1 rounded-lg">${cap.num}</span>
+                                <span class="text-xs font-semibold text-slate-500">🎥 ${cap.role}</span>
+                            </div>
+                            <h3 class="font-bold text-base text-slate-900 mb-2">🎬 ${cap.title}</h3>
+                            <div class="bg-pink-50/70 border border-pink-200 rounded-xl p-3 mb-3">
+                                <p class="text-xs font-bold uppercase text-pink-800 mb-1">🇬🇧 Dialogue à jouer :</p>
+                                <p class="text-sm font-semibold text-slate-800 italic leading-relaxed">${cap.scriptEn}</p>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed"><strong class="text-slate-800">Mise en scène :</strong> ${cap.action}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+                            <button onclick="speakText(${JSON.stringify(cap.scriptEn.replace(/"/g, ''))})" class="${currentSection.btnColor} text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-xs">
+                                <i class="ph-fill ph-speaker-high text-base"></i> Écouter la réplique
+                            </button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+                return;
+            }
+
+            // Filtrage par Body Part
+            const filteredItems = currentSection.items.filter(item => 
+                activeBodyFilter === 'ALL' || item.body === activeBodyFilter
+            );
+
+            countEl.textContent = `${filteredItems.length} expression(s)`;
+
+            if (filteredItems.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-8 text-center border border-slate-200 shadow-xs">
+                        <p class="text-sm font-medium text-slate-600">Aucune expression pour la région <strong>${activeBodyFilter}</strong> dans cet onglet. Cliquez sur <strong>"Tout"</strong> pour revoir toutes les phrases.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filteredItems.forEach(item => {
+                grid.appendChild(createPhraseCard(item, null, currentSection));
+            });
+        }
+
+        // Création d'une carte phrase ergonomique, colorée et imagée
+        function createPhraseCard(item, sectionBadge = null, theme = null) {
+            const card = document.createElement('div');
+            const isAlert = item.alert === true;
+            const accentClass = isAlert 
+                ? 'border-red-400 ring-2 ring-red-200 bg-gradient-to-br from-white to-red-50/60' 
+                : `bg-white ${theme ? theme.cardAccent : 'border-slate-200 hover:border-teal-400'}`;
+            const badgeClass = isAlert 
+                ? 'bg-red-700 text-white' 
+                : (theme ? theme.badgeColor : 'bg-teal-50 text-teal-800 border-teal-200');
+            const btnClass = isAlert 
+                ? 'bg-red-700 hover:bg-red-600 text-white' 
+                : (theme ? theme.btnColor : 'bg-teal-600 hover:bg-teal-500 text-white');
+
+            card.className = `phrase-card rounded-2xl p-4 md:p-5 border-2 shadow-sm flex flex-col justify-between ${accentClass}`;
+
+            card.innerHTML = `
+                <div>
+                    <!-- En-tête de carte : Émoji + Sous-catégorie + Badge Anatomique -->
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xl shrink-0">${item.emoji || '🩺'}</span>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border truncate ${badgeClass}">
+                                ${item.subcat}
+                            </span>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                            ${item.body}
+                        </span>
+                    </div>
+
+                    ${sectionBadge ? `<div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">📂 ${sectionBadge}</div>` : ''}
+
+                    <!-- Phrase Anglaise Principale (Grande lisibilité) -->
+                    <div class="flex items-start gap-2">
+                        <span class="text-base mt-0.5 shrink-0" title="Anglais">🇬🇧</span>
+                        <p class="text-base md:text-[17px] font-extrabold text-slate-900 leading-snug">
+                            « ${item.en} »
+                        </p>
+                    </div>
+
+                    <!-- Traduction Française -->
+                    <div class="flex items-start gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
+                        <span class="text-sm mt-0.5 shrink-0" title="Français">🇫🇷</span>
+                        <p class="text-xs md:text-sm text-slate-600 font-medium leading-relaxed">
+                            ${item.fr}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Barre d'actions : Écouter (Audio) & Copier -->
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 no-print">
+                    <button onclick="speakText(${JSON.stringify(item.en)})" class="flex-1 ${btnClass} font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs">
+                        <i class="ph-fill ph-speaker-high text-base"></i>
+                        <span>Prononcer (EN)</span>
+                    </button>
+                    <button onclick="copyText(${JSON.stringify(item.en)})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1 transition cursor-pointer" title="Copier la phrase anglaise">
+                        <i class="ph ph-copy text-base"></i>
+                    </button>
+                </div>
+            `;
+            return card;
+        }
+
+        // =========================================================================
+        // SYNTHÈSE VOCALE (Text-to-Speech Anglais pour aider l'étudiant/patient)
+        // =========================================================================
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                showToast("La synthèse vocale n'est pas supportée sur ce navigateur.");
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.92; // Débit légèrement posé, idéal en consultation médicale
+            utterance.pitch = 1.0;
+            window.speechSynthesis.speak(utterance);
+            showToast("🔊 Lecture audio en anglais...");
+        }
+
+        // =========================================================================
+        // COPIE DANS LE PRESSE-PAPIER (Compatible iFrame via execCommand)
+        // =========================================================================
+        function copyText(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Phrase copiée : « " + text.substring(0, 32) + "... »");
+            } catch (err) {
+                showToast("Impossible de copier automatiquement.");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        // =========================================================================
+        // CONSTRUCTEUR DE PHRASES PRÉ-CONSTRUITES
+        // =========================================================================
+        function toggleBuilderModal() {
+            const modal = document.getElementById('builderModal');
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+        }
+
+        function updateBuiltSentence() {
+            const p1 = document.getElementById('build-part1').value.split('|');
+            const p2 = document.getElementById('build-part2').value.split('|');
+            const p3 = document.getElementById('build-part3').value.split('|');
+
+            const fullEn = `${p1[0]}, ${p2[0]}, ${p3[0]}`;
+            const fullFr = `${p1[1]}, ${p2[1]}, ${p3[1]}`;
+
+            document.getElementById('built-en').textContent = `"${fullEn}"`;
+            document.getElementById('built-fr').textContent = `→ ${fullFr}`;
+        }
+
+        function speakBuiltSentence() {
+            const text = document.getElementById('built-en').textContent.replace(/^"|"$/g, '');
+            speakText(text);
+        }
+
+        function copyBuiltSentence() {
+            const text = document.getElementById('built-en').textContent.replace(/^"|"$/g, '');
+            copyText(text);
+        }
+
+        // =========================================================================
+        // GÉNÉRATEUR & EXPORT DE QR CODE AUTONOME (Zéro dépendance externe)
+        // =========================================================================
+        function toggleQrModal() {
+            const modal = document.getElementById('qrModal');
+            const isHidden = modal.classList.contains('hidden');
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+
+            if (isHidden) {
+                const urlInput = document.getElementById('qrUrlInput');
+                if (!urlInput.value) {
+                    const currentHref = window.location.href;
+                    urlInput.value = currentHref.startsWith('http') && !currentHref.includes('localhost') && !currentHref.includes('about:') && !currentHref.includes('scf.usercontent.goog')
+                        ? currentHref
+                        : 'https://osteo-clinique.github.io/osteoguide-en-fr/';
+                }
+                generateQRCode();
+            }
+        }
+
+        // Encodeur QR Code autonome (Byte mode, Version 1-6, ECC Level L/M)
+        function createQRMatrix(text) {
+            const bytes = Array.from(new TextEncoder().encode(text));
+            const versions = [
+                { v: 1, size: 21, cap: 17, ec: 7 },
+                { v: 2, size: 25, cap: 32, ec: 10 },
+                { v: 3, size: 29, cap: 53, ec: 15 },
+                { v: 4, size: 33, cap: 78, ec: 20 },
+                { v: 5, size: 37, cap: 106, ec: 26 },
+                { v: 6, size: 41, cap: 134, ec: 36 }
+            ];
+            const ver = versions.find(x => bytes.length <= x.cap) || versions[versions.length - 1];
+            const dataBytes = bytes.slice(0, ver.cap);
+            const size = ver.size;
+
+            // Arithmétique GF(256) pour Reed-Solomon
+            const exp = new Uint8Array(512), log = new Uint8Array(256);
+            let x = 1;
+            for (let i = 0; i < 255; i++) {
+                exp[i] = x;
+                log[x] = i;
+                x = (x << 1) ^ (x & 128 ? 0x11d : 0);
+            }
+            for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+            const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : exp[log[a] + log[b]];
+
+            // Polynôme générateur RS
+            let gen = [1];
+            for (let i = 0; i < ver.ec; i++) {
+                const next = new Array(gen.length + 1).fill(0);
+                for (let j = 0; j < gen.length; j++) {
+                    next[j] ^= gen[j];
+                    next[j + 1] ^= gfMul(gen[j], exp[i]);
+                }
+                gen = next;
+            }
+
+            // Flux de bits (Mode Byte 0100 + longueur + données + padding)
+            const bits = [];
+            const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+            pushBits(0b0100, 4);
+            pushBits(dataBytes.length, 8);
+            dataBytes.forEach(b => pushBits(b, 8));
+            const totalDataBits = (ver.cap + 2) * 8;
+            pushBits(0, Math.min(4, totalDataBits - bits.length));
+            while (bits.length % 8 !== 0) bits.push(0);
+            const codewords = [];
+            for (let i = 0; i < bits.length; i += 8) {
+                let byte = 0;
+                for (let b = 0; b < 8; b++) byte = (byte << 1) | bits[i + b];
+                codewords.push(byte);
+            }
+            let padToggle = true;
+            while (codewords.length < ver.cap + 2) {
+                codewords.push(padToggle ? 0xec : 0x11);
+                padToggle = !padToggle;
+            }
+
+            // Calcul des octets de correction d'erreur RS
+            const rem = new Array(ver.ec).fill(0);
+            for (const cw of codewords) {
+                const factor = cw ^ rem[0];
+                rem.shift();
+                rem.push(0);
+                for (let i = 0; i < ver.ec; i++) rem[i] ^= gfMul(gen[i + 1], factor);
+            }
+            const allCodewords = codewords.concat(rem);
+            const allBits = [];
+            allCodewords.forEach(cw => { for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1); });
+
+            // Matrice QR & motifs fonctionnels
+            const grid = Array.from({ length: size }, () => new Array(size).fill(null));
+            const isFunc = Array.from({ length: size }, () => new Array(size).fill(false));
+
+            const setMod = (r, c, val, func = true) => {
+                if (r >= 0 && r < size && c >= 0 && c < size) {
+                    grid[r][c] = val ? 1 : 0;
+                    if (func) isFunc[r][c] = true;
+                }
+            };
+
+            const drawFinder = (r, c) => {
+                for (let dr = -1; dr <= 7; dr++) {
+                    for (let dc = -1; dc <= 7; dc++) {
+                        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                        const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                        const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                        setMod(r + dr, c + dc, inOuter && (onBorder || inCenter));
+                    }
+                }
+            };
+
+            drawFinder(0, 0);
+            drawFinder(0, size - 7);
+            drawFinder(size - 7, 0);
+
+            if (ver.v >= 2) {
+                const pos = size - 7;
+                for (let dr = -2; dr <= 2; dr++) {
+                    for (let dc = -2; dc <= 2; dc++) {
+                        setMod(pos + dr, pos + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0));
+                    }
+                }
+            }
+
+            for (let i = 8; i < size - 8; i++) {
+                setMod(6, i, i % 2 === 0);
+                setMod(i, 6, i % 2 === 0);
+            }
+            setMod(size - 8, 8, 1);
+
+            // Réserver les zones d'information de format
+            for (let i = 0; i < 9; i++) {
+                if (!isFunc[8][i]) setMod(8, i, 0);
+                if (!isFunc[i][8]) setMod(i, 8, 0);
+            }
+            for (let i = 0; i < 8; i++) {
+                setMod(8, size - 1 - i, 0);
+                setMod(size - 1 - i, 8, 0);
+            }
+
+            // Placement des données en zigzag avec masque 0 ((r + c) % 2 === 0)
+            let bitIdx = 0, up = true;
+            for (let col = size - 1; col > 0; col -= 2) {
+                if (col === 6) col--;
+                for (let i = 0; i < size; i++) {
+                    const r = up ? size - 1 - i : i;
+                    for (let dc = 0; dc < 2; dc++) {
+                        const c = col - dc;
+                        if (!isFunc[r][c]) {
+                            const bit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                            const masked = bit ^ ((r + c) % 2 === 0 ? 1 : 0);
+                            grid[r][c] = masked;
+                        }
+                    }
+                }
+                up = !up;
+            }
+
+            // Bits de format pour ECC L (01) + Masque 0 (000) -> 111011111000100
+            const fmt = [1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0];
+            const coords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+            const coords2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+            for (let i = 0; i < 15; i++) {
+                grid[coords1[i][0]][coords1[i][1]] = fmt[i];
+                grid[coords2[i][0]][coords2[i][1]] = fmt[i];
+            }
+
+            return grid;
+        }
+
+        function generateQRCode() {
+            const container = document.getElementById('qrcode-container');
+            const url = document.getElementById('qrUrlInput').value.trim() || 'https://osteo-clinique.github.io/osteoguide-en-fr/';
+            const matrix = createQRMatrix(url);
+            const size = matrix.length;
+            const scale = Math.floor(190 / (size + 2));
+            const canvasSize = (size + 2) * scale;
+
+            container.innerHTML = '';
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasSize;
+            canvas.height = canvasSize;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvasSize, canvasSize);
+            ctx.fillStyle = '#0f172a';
+
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (matrix[r][c] === 1) {
+                        ctx.fillRect((c + 1) * scale, (r + 1) * scale, scale, scale);
+                    }
+                }
+            }
+            container.appendChild(canvas);
+        }
+
+        function copyQrUrl() {
+            const url = document.getElementById('qrUrlInput').value.trim();
+            if (url) copyText(url);
+        }
+
+        function downloadQRCode() {
+            const canvas = document.querySelector('#qrcode-container canvas');
+            if (!canvas) return;
+            const link = document.createElement('a');
+            link.download = 'QRCode-OsteoGuide-Clinique.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast("Image PNG du QR Code téléchargée !");
+        }
+
+        function printPosterWithQR() {
+            const canvas = document.querySelector('#qrcode-container canvas');
+            const url = document.getElementById('qrUrlInput').value.trim();
+            if (!canvas) return;
+
+            const qrDataUrl = canvas.toDataURL('image/png');
+            const printContainer = document.getElementById('print-all-container');
+            printContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-[85vh] text-center p-8 border-4 border-slate-900 rounded-3xl">
+                    <div class="bg-teal-600 text-white px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest mb-4">
+                        Clinique & École d'Ostéopathie
+                    </div>
+                    <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">
+                        OSTEOGUIDE EN / FR
+                    </h1>
+                    <p class="text-lg text-slate-600 font-medium max-w-lg mb-8">
+                        Guide interactif de consultation ostéopathique franco-anglais : consignes, anatomie, prononciation audio et sécurité clinique.
+                    </p>
+                    <div class="p-6 bg-white border-4 border-teal-600 rounded-3xl shadow-lg mb-6">
+                        <img src="${qrDataUrl}" alt="QR Code OsteoGuide" class="w-64 h-64 mx-auto" />
+                    </div>
+                    <p class="text-base font-extrabold text-slate-900 mb-1">
+                        📱 Scannez ce QR Code avec votre tablette ou smartphone
+                    </p>
+                    <p class="text-xs text-slate-500 font-mono">${url}</p>
+                </div>
+            `;
+            toggleQrModal();
+            setTimeout(() => window.print(), 200);
+        }
+
+        // =========================================================================
+        // MODE IMPRESSION FICHE CLINIQUE COMPLÈTE
+        // =========================================================================
+        function togglePrintView() {
+            const printContainer = document.getElementById('print-all-container');
+            
+            // Génère un récapitulatif complet et condensé de toutes les sections pour l'impression papier
+            let html = `
+                <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-end">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-900">CLINICAL OSTEOPATHY GUIDELINE (EN / FR)</h1>
+                        <p class="text-xs text-slate-600">Fiche Mémo de Consultation Ostéopathique • Vocabulaire & Phrases Pré-construites</p>
+                    </div>
+                    <div class="text-right text-xs font-semibold text-slate-500">
+                        Format Clinique & École
+                    </div>
+                </div>
+            `;
+
+            clinicalSections.forEach(sec => {
+                if (sec.items) {
+                    html += `
+                        <div class="mb-5">
+                            <h2 class="text-sm font-black uppercase tracking-wider bg-slate-900 text-white px-3 py-1 rounded mb-2">
+                                ${sec.tabTitle} — ${sec.tabSub}
+                            </h2>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${sec.items.map(it => `
+                                    <div class="border border-slate-300 rounded p-2 text-xs break-inside-avoid">
+                                        <div class="flex justify-between text-[10px] font-bold text-teal-800 mb-0.5">
+                                            <span>${it.subcat}</span>
+                                            <span>[${it.body}]</span>
+                                        </div>
+                                        <div class="font-bold text-slate-900">« ${it.en} »</div>
+                                        <div class="text-slate-600 italic">→ ${it.fr}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            printContainer.innerHTML = html;
+            window.print();
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
